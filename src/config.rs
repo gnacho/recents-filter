@@ -11,7 +11,7 @@ impl Config {
     pub fn config_dir() -> PathBuf {
         let dir = std::env::var_os("XDG_CONFIG_HOME")
             .map(PathBuf::from)
-            .unwrap_or_else(|| glib::user_config_dir());
+            .unwrap_or_else(glib::user_config_dir);
         dir.join("recents-filter")
     }
 

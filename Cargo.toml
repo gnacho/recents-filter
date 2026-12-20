@@ -4,7 +4,7 @@ version = "0.1.0"
 edition = "2021"
 authors = ["gnacho"]
 description = "Keep selected folders out of the GNOME recent files list"
-rust-version = "1.80"
+rust-version = "1.86"
 license = "AGPL-3.0-or-later"
 
 [lib]
