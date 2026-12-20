@@ -1,0 +1,74 @@
+# What has to hold before anything is merged.
+#
+# Arch container on purpose: this is a GNOME application developed on Arch,
+# so the gtk4 and libadwaita the gate compiles against are the ones it is
+# actually written for, rather than whatever the runner image happens to ship.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Format, lints, tests, release build
+    runs-on: ubuntu-latest
+    container: archlinux:latest
+    steps:
+      - name: System dependencies
+        run: |
+          pacman -Syu --noconfirm --needed \
+            base-devel git \
+            gtk4 libadwaita glib2 cairo \
+            pkgconf
+
+      - uses: actions/checkout@v5
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - uses: Swatinem/rust-cache@v2
+
+      - run: cargo fmt --check
+
+      # --all-targets so the capture example and the tests are linted too, not
+      # just the two binaries.
+      - run: cargo clippy --all-targets -- -D warnings
+
+      - run: cargo test
+
+      - run: cargo build --release
+
+  msrv:
+    name: Builds on the declared rust-version
+    runs-on: ubuntu-latest
+    container: archlinux:latest
+    steps:
+      - name: System dependencies
+        run: |
+          pacman -Syu --noconfirm --needed \
+            base-devel git \
+            gtk4 libadwaita glib2 cairo \
+            pkgconf
+
+      - uses: actions/checkout@v5
+
+      # Pinned to the rust-version in Cargo.toml. Without this the line is a
+      # claim nobody checks: it said 1.80 while the lockfile could not resolve
+      # below 1.86, so anyone trusting it got a dependency error instead of a
+      # build.
+      - uses: dtolnay/rust-toolchain@1.86
+
+      - uses: Swatinem/rust-cache@v2
+
+      - run: cargo check --all-targets

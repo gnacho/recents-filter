@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 pub fn recent_file() -> PathBuf {
     let dir = std::env::var_os("XDG_DATA_HOME")
         .map(PathBuf::from)
-        .unwrap_or_else(|| glib::user_data_dir());
+        .unwrap_or_else(glib::user_data_dir);
     dir.join("recently-used.xbel")
 }
 
@@ -36,8 +36,12 @@ fn bookmark_ranges_to_purge(xbel: &str, excluded: &[PathBuf]) -> Vec<std::ops::R
         if !node.is_element() || node.tag_name().name() != "bookmark" {
             continue;
         }
-        let Some(href) = node.attribute("href") else { continue };
-        let Some(path) = uri_to_path(href) else { continue };
+        let Some(href) = node.attribute("href") else {
+            continue;
+        };
+        let Some(path) = uri_to_path(href) else {
+            continue;
+        };
         if path_is_excluded(&path, excluded) {
             ranges.push(node.range());
         }
@@ -77,8 +81,7 @@ pub fn purge(excluded: &[PathBuf]) -> Result<usize, String> {
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
-        fs::set_permissions(&tmp, fs::Permissions::from_mode(0o600))
-            .map_err(|e| e.to_string())?;
+        fs::set_permissions(&tmp, fs::Permissions::from_mode(0o600)).map_err(|e| e.to_string())?;
     }
     fs::rename(&tmp, &path).map_err(|e| e.to_string())?;
 
@@ -115,7 +118,10 @@ mod tests {
     #[test]
     fn uri_to_path_decodes_percent_encoding() {
         let p = uri_to_path("file:///home/user/Descargas/.eso/movie%20with%20spaces.mkv").unwrap();
-        assert_eq!(p, PathBuf::from("/home/user/Descargas/.eso/movie with spaces.mkv"));
+        assert_eq!(
+            p,
+            PathBuf::from("/home/user/Descargas/.eso/movie with spaces.mkv")
+        );
     }
 
     #[test]
@@ -132,7 +138,9 @@ mod tests {
         assert_eq!(ranges.len(), 1);
         // The removed range covers the full <bookmark>...</bookmark> element.
         let removed = &xbel[ranges[0].clone()];
-        assert!(removed.starts_with("<bookmark href=\"file:///home/user/Descargas/.eso/movie.mkv\""));
+        assert!(
+            removed.starts_with("<bookmark href=\"file:///home/user/Descargas/.eso/movie.mkv\"")
+        );
         assert!(removed.ends_with("</bookmark>"));
     }
 

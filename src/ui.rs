@@ -1,8 +1,8 @@
+use crate::config::Config;
 use gtk4::gio;
 use gtk4::glib;
 use gtk4::prelude::*;
 use libadwaita::prelude::*;
-use crate::config::Config;
 use std::cell::RefCell;
 use std::rc::Rc;
 use std::time::Duration;
@@ -115,16 +115,19 @@ fn build_window_inner(
 
     // Initial status + live refresh.
     refresh_status(&status_label, &switch_row);
-    glib::timeout_add_local(Duration::from_secs(2), glib::clone!(
-        #[strong]
-        status_label,
-        #[strong]
-        switch_row,
-        move || {
-            refresh_status(&status_label, &switch_row);
-            glib::ControlFlow::Continue
-        }
-    ));
+    glib::timeout_add_local(
+        Duration::from_secs(2),
+        glib::clone!(
+            #[strong]
+            status_label,
+            #[strong]
+            switch_row,
+            move || {
+                refresh_status(&status_label, &switch_row);
+                glib::ControlFlow::Continue
+            }
+        ),
+    );
 
     switch_row.connect_active_notify(glib::clone!(
         #[strong]
@@ -160,37 +163,37 @@ fn build_window_inner(
                 let dialog = gtk4::FileDialog::new();
                 dialog.set_title("Select a folder to keep out of Recent Files");
                 dialog.set_initial_folder(Some(&gio::File::for_path(
-                std::env::var_os("HOME").unwrap_or_default(),
-            )));
-            dialog.select_folder(
-                Some(&window),
-                None::<&gio::Cancellable>,
-                glib::clone!(
-                    #[strong]
-                    list,
-                    #[strong]
-                    add_row,
-                    #[strong]
-                    config,
-                    move |result| {
-                        if let Ok(file) = result {
-                            if let Some(path) = file.path() {
-                                let mut c = config.borrow_mut();
-                                if !c.excluded.contains(&path) {
-                                    c.excluded.push(path.clone());
-                                    if let Err(e) = c.save() {
-                                        log::warn!("cannot save config: {e}");
+                    std::env::var_os("HOME").unwrap_or_default(),
+                )));
+                dialog.select_folder(
+                    Some(&window),
+                    None::<&gio::Cancellable>,
+                    glib::clone!(
+                        #[strong]
+                        list,
+                        #[strong]
+                        add_row,
+                        #[strong]
+                        config,
+                        move |result| {
+                            if let Ok(file) = result {
+                                if let Some(path) = file.path() {
+                                    let mut c = config.borrow_mut();
+                                    if !c.excluded.contains(&path) {
+                                        c.excluded.push(path.clone());
+                                        if let Err(e) = c.save() {
+                                            log::warn!("cannot save config: {e}");
+                                        }
                                     }
+                                    drop(c);
+                                    refresh_list(&list, &add_row, &config);
                                 }
-                                drop(c);
-                                refresh_list(&list, &add_row, &config);
                             }
                         }
-                    }
-                ),
-            );
-        }
-    ));
+                    ),
+                );
+            }
+        ));
     }
 
     window
@@ -200,9 +203,7 @@ fn build_window_inner(
 /// does not dwarf the row it sits in).
 fn compact_button(btn: &gtk4::Button) {
     let provider = gtk4::CssProvider::new();
-    provider.load_from_string(
-        "button { min-height: 0; padding-top: 2px; padding-bottom: 2px; }",
-    );
+    provider.load_from_string("button { min-height: 0; padding-top: 2px; padding-bottom: 2px; }");
     let display = btn.display();
     gtk4::style_context_add_provider_for_display(
         &display,
@@ -299,7 +300,11 @@ fn purge_now() {
 
 fn refresh_status(label: &gtk4::Label, switch_row: &libadwaita::SwitchRow) {
     let enabled = watcher_enabled();
-    label.set_text(if enabled { "● enabled" } else { "○ disabled" });
+    label.set_text(if enabled {
+        "● enabled"
+    } else {
+        "○ disabled"
+    });
     label.set_css_classes(if enabled { &["success"] } else { &["error"] });
     if switch_row.is_active() != enabled {
         switch_row.set_active(enabled);
